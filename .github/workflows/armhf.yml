@@ -19,16 +19,32 @@ jobs:
       - name: Install armhf libraries
         run: |
           sudo dpkg --add-architecture armhf
-          sudo sed -i 's/^deb /deb [arch=amd64] /' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null || true
-          cat << 'EOF' | sudo tee /etc/apt/sources.list.d/armhf-ports.list
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main universe multiverse
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main universe multiverse
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main universe multiverse
+          sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
+          cat << 'EOF' | sudo tee /etc/apt/sources.list.d/ubuntu.sources
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu/
+          Suites: noble noble-updates noble-backports
+          Components: main universe restricted multiverse
+          Architectures: amd64
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://security.ubuntu.com/ubuntu/
+          Suites: noble-security
+          Components: main universe restricted multiverse
+          Architectures: amd64
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://ports.ubuntu.com/ubuntu-ports/
+          Suites: noble noble-updates noble-security
+          Components: main universe multiverse
+          Architectures: armhf
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
           EOF
           sudo apt-get update
+          sudo apt-get install -y crossbuild-essential-armhf pkg-config
           sudo apt-get install -y \
-            crossbuild-essential-armhf \
-            pkg-config \
             libssl-dev:armhf \
             libasound2-dev:armhf \
             libgtk-3-dev:armhf \
