@@ -4,63 +4,53 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-armhf:
-    runs-on: ubuntu-24.04
+  setup-qemu:
+    runs-on: ubuntu-latest
     steps:
+      - name: Set up QEMU for armv7l
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+  build-armhf:
+    needs: setup-qemu
+    runs-on: ubuntu-latest
+    container:
+      image: arm32v7/ubuntu:24.04
+    steps:
+      - name: Install system dependencies inside armv7l container
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            curl \
+            git \
+            ca-certificates \
+            build-essential \
+            pkg-config \
+            libssl-dev \
+            libasound2-dev \
+            libglib2.0-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev
+
+      - name: Install Rust inside armv7l container
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Rust and armhf target
-        run: |
-          rustup toolchain install stable
-          rustup default stable
-          rustup target add armv7-unknown-linux-gnueabihf
-
-      - name: Install armhf libraries
-        run: |
-          sudo dpkg --add-architecture armhf
-          sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
-          cat << 'EOF' | sudo tee /etc/apt/sources.list.d/ubuntu.sources
-          Types: deb
-          URIs: http://archive.ubuntu.com/ubuntu/
-          Suites: noble noble-updates noble-backports
-          Components: main universe restricted multiverse
-          Architectures: amd64
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-
-          Types: deb
-          URIs: http://security.ubuntu.com/ubuntu/
-          Suites: noble-security
-          Components: main universe restricted multiverse
-          Architectures: amd64
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-
-          Types: deb
-          URIs: http://ports.ubuntu.com/ubuntu-ports/
-          Suites: noble noble-updates noble-security
-          Components: main universe multiverse
-          Architectures: armhf
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-          EOF
-          sudo apt-get update
-          sudo apt-get install -y crossbuild-essential-armhf pkg-config
-          sudo apt-get install -y \
-            libssl-dev:armhf \
-            libasound2-dev:armhf \
-            libglib2.0-dev:armhf \
-            libgtk-3-dev:armhf \
-            libwebkit2gtk-4.1-dev:armhf
-
-      - name: Build ytm-rs for armhf
+      - name: Build ytm-rs natively for armv7l
         env:
-          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
-          PKG_CONFIG_ALLOW_CROSS: 1
-          PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig
+          CARGO_BUILD_JOBS: 2
         run: |
-          cargo build --release --target armv7-unknown-linux-gnueabihf
+          cargo build --release
 
       - name: Upload built binary
         uses: actions/upload-artifact@v4
         with:
           name: ytm-rs-armhf
-          path: target/armv7-unknown-linux-gnueabihf/release/ytm-rs
+          path: target/release/ytm-rs
