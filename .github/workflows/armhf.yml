@@ -4,50 +4,45 @@ on:
   workflow_dispatch:
 
 jobs:
-  setup-qemu:
-    runs-on: ubuntu-latest
+  build-armhf:
+    runs-on: ubuntu-24.04
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
       - name: Set up QEMU for armv7l
         uses: docker/setup-qemu-action@v3
         with:
           platforms: arm
 
-  build-armhf:
-    needs: setup-qemu
-    runs-on: ubuntu-latest
-    container:
-      image: arm32v7/ubuntu:24.04
-    steps:
-      - name: Install system dependencies inside armv7l container
+      - name: Run armv7l container build
         run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            curl \
-            git \
-            ca-certificates \
-            build-essential \
-            pkg-config \
-            libssl-dev \
-            libasound2-dev \
-            libglib2.0-dev \
-            libgtk-3-dev \
-            libwebkit2gtk-4.1-dev \
-            libsoup-3.0-dev \
-            libjavascriptcoregtk-4.1-dev
-
-      - name: Install Rust inside armv7l container
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
-
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build ytm-rs natively for armv7l
-        env:
-          CARGO_BUILD_JOBS: 2
-        run: |
-          cargo build --release
+          docker run --rm --platform linux/arm/v7 \
+            -v "$PWD:/work" \
+            -w /work \
+            -e CARGO_BUILD_JOBS=2 \
+            -e DEBIAN_FRONTEND=noninteractive \
+            arm32v7/ubuntu:24.04 \
+            bash -lc '
+              set -e
+              apt-get update
+              apt-get install -y \
+                curl \
+                git \
+                ca-certificates \
+                build-essential \
+                pkg-config \
+                libssl-dev \
+                libasound2-dev \
+                libglib2.0-dev \
+                libgtk-3-dev \
+                libwebkit2gtk-4.1-dev \
+                libsoup-3.0-dev \
+                libjavascriptcoregtk-4.1-dev
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+              export PATH="$HOME/.cargo/bin:$PATH"
+              cargo build --release
+            '
 
       - name: Upload built binary
         uses: actions/upload-artifact@v4
