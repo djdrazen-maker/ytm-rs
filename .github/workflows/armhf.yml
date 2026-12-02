@@ -25,6 +25,11 @@ jobs:
             arm32v7/ubuntu:24.04 \
             bash -lc '
               set -e
+              python3 -c '
+              p = open("Cargo.toml").read()
+              p = p.replace("lto = \"fat\"", "lto = false").replace("lto = true", "lto = false").replace("codegen-units = 1", "codegen-units = 16")
+              open("Cargo.toml", "w").write(p)
+              '
               apt-get update
               apt-get install -y \
                 curl \
